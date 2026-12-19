@@ -67,16 +67,16 @@ print ("--- Generating summaries for the dialogues in the dataset ---")
 
 # Prompt engineering is an act of a human changing the prompt (input) to improve the response for a given task.
 
-print("--------------------------------------- Without Prompt Engineering ---------------------------------------")
-# There is no prompt engineering here, we are just passing the dialogue as input to the model and generating the summary. The model is expected to generate a summary without any prompt engineering.
+print("--------------------------------------- Without Prompt Engineering: NO PROMPT ---------------------------------------")
+# There is no prompt engineering here, we are just passing the dialogue as input to the model and generating the summary.
 
 for i, index in enumerate(example_indices):
-    dialogue = dataset['test'][index]['dialogue']
-    summary = dataset['test'][index]['summary']
+    dialogue = dataset['test'][index]['dialogue'] # Input dialogue from the dataset
+    summary = dataset['test'][index]['summary'] # Baseline human summary from the dataset: Y
     
-    inputs = tokenizer(dialogue, return_tensors='pt')
+    inputs = tokenizer(dialogue, return_tensors='pt') # Input dialogue is tokenized and converted into a tensor for the model to process. Usually, you would want to add a prompt to the input dialogue to instruct the model to perform a specific task, but here we are just passing the dialogue as input without any prompt engineering.
     output = tokenizer.decode(
-        model.generate( # pass through the model without prompt engineering
+        model.generate(
             inputs["input_ids"], 
             max_new_tokens=50,
         )[0], 
@@ -90,7 +90,7 @@ for i, index in enumerate(example_indices):
     print(dash_line)
     print(f'BASELINE HUMAN SUMMARY:\n{summary}')
     print(dash_line)
-    print(f'MODEL GENERATION - WITHOUT PROMPT ENGINEERING:\n{output}\n')
+    print(f'MODEL GENERATION - WITHOUT PROMPT ENGINEERING:\n{output}\n') # Y(Hat)
 
 
 '''
@@ -129,16 +129,10 @@ print("--------------------------------------- Prompt Engineering: Zero-Shot ---
 
 
 for i, index in enumerate(example_indices):
-    dialogue = dataset['test'][index]['dialogue']
-    summary = dataset['test'][index]['summary']
+    dialogue = dataset['test'][index]['dialogue'] # Input dialogue from the dataset
+    summary = dataset['test'][index]['summary'] # Baseline human summary from the dataset: Y
 
-    prompt = f"""
-Summarize the following conversation.
-
-{dialogue}
-
-Summary:
-    """
+    prompt = f"""Summarize the following conversation. {dialogue} Summary: """ # This is a zero-shot learning prompt: the model is expected to generate a summary without any examples just by reading the instruction prompt.
 
     # Input constructed prompt instead of the dialogue.
     # The model is expected to generate a summary without any examples just by reading the instruction prompt.
@@ -158,7 +152,7 @@ Summary:
     print(dash_line)
     print(f'BASELINE HUMAN SUMMARY:\n{summary}')
     print(dash_line)    
-    print(f'MODEL GENERATION - ZERO SHOT:\n{output}\n')
+    print(f'MODEL GENERATION - ZERO SHOT:\n{output}\n') # Y(Hat)
 
 
 print("--------------------------------------- Prompt Engineering: Zero-Shot: using a different instruction ---------------------------------------")
@@ -198,7 +192,13 @@ print("--------------------------------------- Prompt Engineering: one-Shot: usi
 
 def make_prompt(example_indices_full, example_index_to_summarize):
     '''
-    Function that takes a list of example_indices_full, generates a prompt with full examples, then at the end appends the prompt which you want the model to complete (example_index_to_summarize). You will use the same FLAN-T5 prompt template from section 3.2.
+    make_prompt doesn't call the model.
+    It only builds one long string: some solved examples, then one unsolved dialogue at the end.
+    You then pass that string to the model exactly as you did with zero-shot.
+
+    args:
+        example_indices_full: list of indices of the examples to be used for one-shot learning. -> the dialogues to use as solved examples
+        example_index_to_summarize: index of the dialogue to be summarized. -> the dialogue you want summarized
     '''
     
     prompt = ''
@@ -208,26 +208,11 @@ def make_prompt(example_indices_full, example_index_to_summarize):
         summary = dataset['test'][index]['summary']
         
         # The stop sequence '{summary}\n\n\n' is important for FLAN-T5. Other models may have their own preferred stop sequence.
-        prompt += f"""
-Dialogue:
-
-{dialogue}
-
-What was going on?
-{summary}
-
-
-"""
+        prompt += f"""Dialogue: {dialogue} What was going on? {summary} """
     
     dialogue = dataset['test'][example_index_to_summarize]['dialogue']
     
-    prompt += f"""
-Dialogue:
-
-{dialogue}
-
-What was going on?
-"""
+    prompt += f"""Dialogue: {dialogue} What was going on? """
         
     return prompt
 
@@ -299,7 +284,7 @@ Putting do_sample = True and changing the temperature value you get more flexibi
 # generation_config = GenerationConfig(max_new_tokens=10)
 # generation_config = GenerationConfig(max_new_tokens=50, do_sample=True, temperature=0.1)
 # generation_config = GenerationConfig(max_new_tokens=50, do_sample=True, temperature=0.5)
-generation_config = GenerationConfig(max_new_tokens=50, do_sample=True, temperature=1.0)
+generation_config = GenerationConfig(max_new_tokens=50, do_sample=True, temperature=3.0)
 
 inputs = tokenizer(few_shot_prompt, return_tensors='pt')
 output = tokenizer.decode(
@@ -311,6 +296,6 @@ output = tokenizer.decode(
 )
 
 print(dash_line)
-print(f'MODEL GENERATION - FEW SHOT:\n{output}')
+print(f'MODEL GENERATION - FEW SHOT WITH GENERATION CONFIG:\n{output}')
 print(dash_line)
 print(f'BASELINE HUMAN SUMMARY:\n{summary}\n')

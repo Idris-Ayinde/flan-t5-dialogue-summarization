@@ -6,6 +6,10 @@ from transformers import AutoModelForSeq2SeqLM
 from transformers import AutoTokenizer
 from transformers import GenerationConfig
 
+from transformers.utils import logging
+
+logging.disable_progress_bar()
+
 '''
 Generate a summary of a dialogue with the pre-trained Large Language Model (LLM) FLAN-T5 from Hugging Face.
 

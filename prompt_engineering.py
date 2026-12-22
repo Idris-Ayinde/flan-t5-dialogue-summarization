@@ -10,6 +10,11 @@ from transformers.utils import logging
 
 logging.disable_progress_bar()
 
+# The line above only hides transformers' progress bars (model and tokenizer downloads).
+# If load_dataset still shows progress bars, uncomment these two lines:
+# import datasets
+# datasets.disable_progress_bars()
+
 '''
 Generate a summary of a dialogue with the pre-trained Large Language Model (LLM) FLAN-T5 from Hugging Face.
 

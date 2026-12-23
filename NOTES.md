@@ -36,3 +36,27 @@ python cuda.py
 This should print `CUDA available: True`.
 
 If the CPU version was already installed and it prints `False`, run `pip uninstall torch`, then install again.
+
+## Training output: checkpoints and `final`
+
+Each training run creates a folder in `outputs/` with two kinds of subfolder:
+
+- **`checkpoint-<step>`**: saved after each epoch (`save_strategy="epoch"`). Only two are kept (`save_total_limit=2`). The number is the training step, not the epoch.
+- **`final`**: the finished model, using the weights from the checkpoint with the lowest `eval_loss` (`load_best_model_at_end=True`).
+
+### Why `final` is smaller
+
+Sizes from the first 3-epoch run:
+
+| | `final` | Each checkpoint |
+|---|---|---|
+| Model weights (`model.safetensors`) | 472 MB | 472 MB |
+| Optimizer data (`optimizer.pt`) | None | about 945 MB |
+| Tokenizer and small files | about 2 MB | under 1 MB |
+| **Total** | **475 MB** | **1,417 MB** |
+
+`final` contains the complete model. It only leaves out the optimizer data, which is needed to resume training but not to use the model.
+
+That data is about twice the size of the model because the optimizer (AdamW) keeps two extra numbers for every weight: a running average of its recent gradients, and one of their squares.
+
+The checkpoints can be deleted once training is finished, unless you want to resume the run or compare epochs.

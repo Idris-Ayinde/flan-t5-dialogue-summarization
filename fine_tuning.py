@@ -42,7 +42,6 @@ It helps:
 Spot overfitting: if training loss keeps falling but validation loss starts rising, the model is memorising the training dialogues.
 Tune settings: compare learning rates, number of epochs, batch size and so on.
 Pick the best checkpoint: keep the one with the lowest validation loss, which isn't always the last.
-<< Don't use test for those choices, or the final score will look better than it really is. >>
 '''
 
 # Load the pre-trained FLAN-T5 model and tokenizer from Hugging Face
@@ -144,7 +143,7 @@ tokenized_datasets = dataset.map(tokenize_function, batched=True)
 tokenized_datasets = tokenized_datasets.remove_columns(['id', 'topic', 'dialogue', 'summary',])
 
 # Print the shape of the tokenized datasets
-print(f"Shapes of the datasets:")
+print(f"Shapes of the tokenized datasets:")
 print(f"Training: {tokenized_datasets['train'].shape}")
 print(f"Validation: {tokenized_datasets['validation'].shape}")
 print(f"Test: {tokenized_datasets['test'].shape}")
@@ -152,7 +151,7 @@ print(f"Test: {tokenized_datasets['test'].shape}")
 print(tokenized_datasets)
 
 '''
-Shapes of the datasets:
+Shapes of the tokenized datasets:
 Training: (12460, 2)
 Validation: (500, 2)
 Test: (1500, 2)
@@ -185,14 +184,33 @@ They're fixed by whoever published the dataset: knkarthick/dialogsum comes with 
 base_dir = os.path.dirname(os.path.abspath(__file__))
 output_dir = os.path.join(base_dir, 'outputs', f'dialogue-summary-training-{int(time.time())}') # Store the new fine-tuned model in a directory named with the current timestamp to avoid overwriting previous runs.
 
+# training_args = TrainingArguments(
+#     output_dir=output_dir,
+#     learning_rate=1e-5,
+#     num_train_epochs=1,
+#     weight_decay=0.01,
+#     logging_steps=1,
+#     max_steps=1,
+#     report_to="none"
+# )
+
 training_args = TrainingArguments(
     output_dir=output_dir,
-    learning_rate=1e-5,
-    num_train_epochs=1,
+    num_train_epochs=3,
+    learning_rate=5e-5,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=2,     # effective batch size 8
+    per_device_eval_batch_size=4,
     weight_decay=0.01,
-    logging_steps=1,
-    max_steps=1,
-    report_to="none"
+    warmup_ratio=0.05,
+    bf16=True,                         # load the model in float32
+    logging_steps=50,
+    evaluation_strategy="epoch",
+    save_strategy="epoch",
+    load_best_model_at_end=True,
+    metric_for_best_model="eval_loss",
+    save_total_limit=2,
+    report_to="none",
 )
 
 trainer = Trainer(

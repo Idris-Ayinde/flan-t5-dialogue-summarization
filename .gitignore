@@ -15,6 +15,3 @@ __pycache__/
 
 # docs
 make_prompt.md
-
-# Training outputs
-outputs/

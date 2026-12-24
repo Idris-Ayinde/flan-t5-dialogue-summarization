@@ -340,42 +340,42 @@ print(count_parameters(peft_model)) # Trainable parameters: 3538944, Total param
 
 # Train the peft_model/ PEFT Adapter
 base_dir = os.path.dirname(os.path.abspath(__file__))
-output_dir = os.path.join(base_dir, 'outputs', f'peft-dialogue-summary-training-{int(time.time())}') # Store the new fine-tuned model in a directory named with the current timestamp to avoid overwriting previous runs.
+# output_dir = os.path.join(base_dir, 'outputs', f'peft-dialogue-summary-training-{int(time.time())}') # Store the new fine-tuned model in a directory named with the current timestamp to avoid overwriting previous runs.
 
 # Same settings as the GPU full fine-tuning above
-peft_training_args = TrainingArguments(
-    output_dir=output_dir,
-    num_train_epochs=3,
-    learning_rate=5e-5,
-    per_device_train_batch_size=4,
-    gradient_accumulation_steps=2,     # effective batch size 8
-    per_device_eval_batch_size=4,
-    weight_decay=0.01,
-    warmup_ratio=0.05,
-    # bf16=True,                         # load the model in float32
-    logging_steps=50,
-    evaluation_strategy="epoch",
-    save_strategy="epoch",
-    load_best_model_at_end=True,
-    metric_for_best_model="eval_loss",
-    save_total_limit=2,
-    report_to="none",
-)
+# peft_training_args = TrainingArguments(
+#     output_dir=output_dir,
+#     num_train_epochs=3,
+#     learning_rate=5e-5,
+#     per_device_train_batch_size=4,
+#     gradient_accumulation_steps=2,     # effective batch size 8
+#     per_device_eval_batch_size=4,
+#     weight_decay=0.01,
+#     warmup_ratio=0.05,
+#     # bf16=True,                         # load the model in float32
+#     logging_steps=50,
+#     evaluation_strategy="epoch",
+#     save_strategy="epoch",
+#     load_best_model_at_end=True,
+#     metric_for_best_model="eval_loss",
+#     save_total_limit=2,
+#     report_to="none",
+# )
 
-peft_trainer = Trainer(
-    model=peft_model, # Train on the extracted Parameters
-    args=peft_training_args,
-    train_dataset=tokenized_datasets["train"],
-    eval_dataset=tokenized_datasets["validation"],
-)
+# peft_trainer = Trainer(
+#     model=peft_model, # Train on the extracted Parameters
+#     args=peft_training_args,
+#     train_dataset=tokenized_datasets["train"],
+#     eval_dataset=tokenized_datasets["validation"],
+# )
 
-# Train PEFT model
-peft_trainer.train()
+# # Train PEFT model
+# peft_trainer.train()
 
 peft_model_path = os.path.join(base_dir, 'outputs', 'peft-dialogue-summary-checkpoint-local')
 
-peft_trainer.model.save_pretrained(peft_model_path)
-tokenizer.save_pretrained(peft_model_path)
+# peft_trainer.model.save_pretrained(peft_model_path)
+# tokenizer.save_pretrained(peft_model_path)
 
 
 
@@ -392,13 +392,13 @@ from peft import PeftModel, PeftConfig
 peft_model_base = AutoModelForSeq2SeqLM.from_pretrained("google/flan-t5-base", torch_dtype=torch.bfloat16).to(device)
 tokenizer = AutoTokenizer.from_pretrained("google/flan-t5-base", device_map="auto")
 
-peft_model = PeftModel.from_pretrained(peft_model_base, # Base Model: Flan-T5-base
+peft_model = PeftModel.from_pretrained(peft_model_base, # Base Model: Flan-T5-base. You can reuse the same base and swap out the PEFT adapter [e.g: If the adapter was train on more data]
                                        peft_model_path, # PEFT Fine-tuning Parameter being added to the Flan-T5-base (Frozen Weight)
                                        torch_dtype=torch.bfloat16,
                                        is_trainable=False).to(device)
 
 
-# The number of trainable parameters will be 0 due to is_trainable=False setting:
+# The number of trainable parameters will be 0 due to is_trainable=False setting: This allows a forward pass
 print(count_parameters(peft_model))
 
 # Test the PEFT model against the human baseline and zero-inference
@@ -433,4 +433,119 @@ print(f'ORIGINAL MODEL:\n{original_model_text_output}')
 print(dash_line)
 print(f'FULL FINE-TUNED MODEL:\n{full_fine_tuned_model_text_output}')
 print(dash_line)
-print(f'PEFT MODEL: {peft_model_text_output}')
+print(f'PEFT MODEL:\n{peft_model_text_output}')
+
+
+
+# Add more dialogue test
+# Still zero-shot inference
+'''
+Perform inferences for the sample of the test dataset (only 10 dialogues and summaries to save time).
+'''
+
+dialogues = dataset['test'][0:10]['dialogue']
+human_baseline_summaries = dataset['test'][0:10]['summary']
+
+'''
+The decoded output from the transformers will be added to these lists
+'''
+original_model_summaries = []
+full_fine_tuned_model_summaries = []
+peft_model_summaries = []
+
+for idx, dialogue in enumerate(dialogues):
+    prompt = f"""
+Summarize the following conversation.
+
+{dialogue}
+
+Summary: """
+
+    input_ids = tokenizer(prompt, return_tensors="pt").input_ids.to(device) # Tokenizing: prompt [instruction + dialogue]
+
+    human_baseline_text_output = human_baseline_summaries[idx]
+
+    original_model_outputs = original_model.generate(input_ids=input_ids, generation_config=GenerationConfig(max_new_tokens=200))
+    original_model_text_output = tokenizer.decode(original_model_outputs[0], skip_special_tokens=True)
+
+    full_fine_tuned_model_outputs = full_fine_tuned_model.generate(input_ids=input_ids, generation_config=GenerationConfig(max_new_tokens=200))
+    full_fine_tuned_model_text_output = tokenizer.decode(full_fine_tuned_model_outputs[0], skip_special_tokens=True)
+
+    peft_model_outputs = peft_model.generate(input_ids=input_ids, generation_config=GenerationConfig(max_new_tokens=200))
+    peft_model_text_output = tokenizer.decode(peft_model_outputs[0], skip_special_tokens=True)
+
+    original_model_summaries.append(original_model_text_output)
+    full_fine_tuned_model_summaries.append(full_fine_tuned_model_text_output)
+    peft_model_summaries.append(peft_model_text_output)
+
+zipped_summaries = list(zip(human_baseline_summaries, original_model_summaries, full_fine_tuned_model_summaries, peft_model_summaries))
+
+df = pd.DataFrame(zipped_summaries, columns = ['human_baseline_summaries', 'original_model_summaries', 'full_fine_tuned_model_summaries', 'peft_model_summaries'])
+print(df)
+
+
+# Calculate the rouge score:
+# ROUGE is used for text summaries
+rouge = evaluate.load('rouge')
+
+original_model_results = rouge.compute(
+    predictions=original_model_summaries,
+    references=human_baseline_summaries[0:len(original_model_summaries)],
+    use_aggregator=True,
+    use_stemmer=True,
+)
+
+full_fine_tuned_model_results = rouge.compute(
+    predictions=full_fine_tuned_model_summaries,
+    references=human_baseline_summaries[0:len(full_fine_tuned_model_summaries)],
+    use_aggregator=True,
+    use_stemmer=True,
+)
+
+peft_model_results = rouge.compute(
+    predictions=peft_model_summaries,
+    references=human_baseline_summaries[0:len(peft_model_summaries)],
+    use_aggregator=True,
+    use_stemmer=True,
+)
+
+print('ORIGINAL MODEL:')
+print(original_model_results)
+print('INSTRUCT MODEL:')
+print(full_fine_tuned_model_results)
+print('PEFT MODEL:')
+print(peft_model_results)
+
+
+# human_baseline_summaries = results['human_baseline_summaries'].values
+# original_model_summaries = results['original_model_summaries'].values
+# instruct_model_summaries = results['instruct_model_summaries'].values
+# peft_model_summaries     = results['peft_model_summaries'].values
+
+# original_model_results = rouge.compute(
+#     predictions=original_model_summaries,
+#     references=human_baseline_summaries[0:len(original_model_summaries)],
+#     use_aggregator=True,
+#     use_stemmer=True,
+# )
+
+# instruct_model_results = rouge.compute(
+#     predictions=instruct_model_summaries,
+#     references=human_baseline_summaries[0:len(instruct_model_summaries)],
+#     use_aggregator=True,
+#     use_stemmer=True,
+# )
+
+# peft_model_results = rouge.compute(
+#     predictions=peft_model_summaries,
+#     references=human_baseline_summaries[0:len(peft_model_summaries)],
+#     use_aggregator=True,
+#     use_stemmer=True,
+# )
+
+# print('ORIGINAL MODEL:')
+# print(original_model_results)
+# print('INSTRUCT MODEL:')
+# print(instruct_model_results)
+# print('PEFT MODEL:')
+# print(peft_model_results)

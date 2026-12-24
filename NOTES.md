@@ -60,3 +60,32 @@ Sizes from the first 3-epoch run:
 That data is about twice the size of the model because the optimizer (AdamW) keeps two extra numbers for every weight: a running average of its recent gradients, and one of their squares.
 
 The checkpoints can be deleted once training is finished, unless you want to resume the run or compare epochs.
+
+## Why `original_model.to(device)` is needed before `generate()`
+
+- On a Mac there is no CUDA, so `device` is set to CPU.
+- Creating the `Trainer` moves `original_model` to MPS (the Mac GPU), even if `trainer.train()` is never called.
+- Moving is not training: the weights stay the same, only their location changes.
+- `input_ids` are still on the CPU, so the model has to be moved back, because the model and its inputs must be on the same device.
+- `full_fine_tuned_model` is never passed to the `Trainer`, so it stays on the CPU.
+
+## What `enumerate` does
+
+`enumerate` pairs each element with its index, starting at 0. On each loop it gives an `(index, element)` pair:
+
+```python
+names = ["a", "b"]
+list(enumerate(names))           # [(0, 'a'), (1, 'b')]
+list(enumerate(names, start=1))  # [(1, 'a'), (2, 'b')]
+names                            # still ['a', 'b']
+```
+
+It doesn't change the list itself.
+
+In `for _, dialogue in enumerate(dialogues):` the index goes into `_`, the usual name for an unused value, so `for dialogue in dialogues:` does the same thing. Keep the index if you need it, for example to show progress:
+
+```python
+for i, dialogue in enumerate(dialogues):
+    if i % 50 == 0:
+        print(f"{i}/{len(dialogues)}")
+```

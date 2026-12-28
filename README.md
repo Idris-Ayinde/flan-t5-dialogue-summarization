@@ -21,9 +21,10 @@ LoRA uses rank 32, alpha 32 and dropout 0.1 on the query and value projections (
 ## Files
 
 - `prompt_engineering.py`: prompting experiments on the original model
+- `inferencing/`: prompting experiments on the original model (no prompt engineering, zero-shot, one-shot, few-shot)
 - `fine_tuning.py`: tokenization, full and LoRA fine-tuning, and the ROUGE evaluation
-- `model_testing/flan-t5.py`: a quick test of FLAN-T5 on a simple question
-- `cuda.py`: checks whether PyTorch can use an NVIDIA GPU
+- `model_prompting/flan-t5.py`: a quick test of FLAN-T5 on a simple question
+- `testing/`: dataset and tokenizer checks, and `cuda.py` to check whether PyTorch can use an NVIDIA GPU
 - `NOTES.md`: notes on model loading, devices, checkpoints and the CUDA build
 
 ## Setup
@@ -36,7 +37,7 @@ cd flan-t5-dialogue-summarization
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python cuda.py              # optional: is an NVIDIA GPU available?
+python testing/cuda.py              # optional: is an NVIDIA GPU available?
 ```
 
 On Windows and Linux this installs the CUDA 12.4 build of PyTorch. The first run of a script also downloads the model (about 1 GB) and the dataset.

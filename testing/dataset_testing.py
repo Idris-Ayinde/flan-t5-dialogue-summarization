@@ -43,21 +43,23 @@ dataset['test'][0:3]                # 3 rows, as a dict of lists (not a list of 
 
 dash_line = '-'.join('' for x in range(100))
 
-# print(dataset['test'][1]['dialogue'])
+print(dataset['test'][40]['dialogue'])
+print(dash_line)
+print(dataset['test'][40]['summary'])
 
-for i, index in enumerate(example_indices): # Convert a tuple into an enumerate object: (i, index) pairs
-    '''
-    Iteration	i	index
-    1st	        0	40
-    2nd	        1	200
-    '''
-    print(dash_line)
-    print('Example ', i + 1)
-    print(dash_line)
-    print('INPUT DIALOGUE:')
-    print(dataset['test'][index]['dialogue'])
-    print(dash_line)
-    print('BASELINE HUMAN SUMMARY:')
-    print(dataset['test'][index]['summary'])
-    print(dash_line)
-    print()
+# for i, index in enumerate(example_indices): # Convert a tuple into an enumerate object: (i, index) pairs
+#     '''
+#     Iteration	i	index
+#     1st	        0	40
+#     2nd	        1	200
+#     '''
+#     print(dash_line)
+#     print('Example ', i + 1)
+#     print(dash_line)
+#     print('INPUT DIALOGUE:')
+#     print(dataset['test'][index]['dialogue'])
+#     print(dash_line)
+#     print('BASELINE HUMAN SUMMARY:')
+#     print(dataset['test'][index]['summary'])
+#     print(dash_line)
+#     print()

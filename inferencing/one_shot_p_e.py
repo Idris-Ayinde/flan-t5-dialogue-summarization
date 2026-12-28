@@ -1,73 +1,46 @@
 import warnings
 warnings.filterwarnings("ignore")
-
 from datasets import load_dataset
 from transformers import AutoModelForSeq2SeqLM 
 from transformers import AutoTokenizer
 from transformers import GenerationConfig
-
 from transformers.utils import logging
-
 logging.disable_progress_bar()
 
-# The line above only hides transformers' progress bars (model and tokenizer downloads).
-# If load_dataset still shows progress bars, uncomment these two lines:
-# import datasets
-# datasets.disable_progress_bars()
-
-'''
-Generate a summary of a dialogue with the pre-trained Large Language Model (LLM) FLAN-T5 from Hugging Face.
-
-Dataset used: DialogSum (https://huggingface.co/datasets/knkarthick/dialogsum)
-'''
 
 huggingface_dataset_name = "knkarthick/dialogsum"
-
 dataset = load_dataset(huggingface_dataset_name)
-
-
-# Couple of examples to show the input dialogue and the baseline human summary from the dataset.
-
-example_indices = [40, 200] # range of the loop below
 
 dash_line = '-'.join('' for x in range(100))
 
-# Load the pre-trained FLAN-T5 model and tokenizer from Hugging Face.
-model_name='google/flan-t5-base'
 
-# Load the PRE-TRAINED FLAN-T5 model: the pre-training has already been done by Google and the model is available on Hugging Face. So the weights are already trained but can be fine-tuned for specific tasks.
-model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
-
-# Load the PRE-TRAINED FLAN-T5 tokenizer
-# The tokenizer comes from the same model
-tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
+model = AutoModelForSeq2SeqLM.from_pretrained('google/flan-t5-base')
+tokenizer = AutoTokenizer.from_pretrained('google/flan-t5-base', use_fast=True)
 
 
 print("--------------------------------------- Prompt Engineering: one-Shot: using instruction with examples ---------------------------------------")
 
 def make_prompt(example_indices_full, example_index_to_summarize):
     '''
-    make_prompt doesn't call the model.
-    It only builds one long string: some solved examples, then one unsolved dialogue at the end.
-    You then pass that string to the model exactly as you did with zero-shot.
-
-    args:
-        example_indices_full: list of indices of the examples to be used for one-shot learning. -> the dialogues to use as solved examples
-        example_index_to_summarize: index of the dialogue to be summarized. -> the dialogue you want summarized
+    Inputs:
+    example_indices_full: which dialogues to show as solved examples, for instance [40] or [40, 80, 120].
+    example_index_to_summarize: the dialogue you want the model to summarize, for instance 200.
     '''
     
     prompt = ''
 
     for index in example_indices_full:
-        dialogue = dataset['test'][index]['dialogue']
-        summary = dataset['test'][index]['summary']
+        dialogue = dataset['test'][index]['dialogue'] # the conversation in row `index`
+        summary = dataset['test'][index]['summary'] # the summary written for that conversation
         
-        # The stop sequence '{summary}\n\n\n' is important for FLAN-T5. Other models may have their own preferred stop sequence.
-        prompt += f"""Dialogue: {dialogue} What was going on? {summary} """
-    
+        # Add a solved example. The blank lines after the summary ('\n\n\n') mark where
+        # one example ends and the next begins. Other models may prefer a different separator.
+        prompt += f"""Dialogue: {dialogue}\nWhat was going on?\n{summary}\n\n\n"""
+
     dialogue = dataset['test'][example_index_to_summarize]['dialogue']
-    
-    prompt += f"""Dialogue: {dialogue} What was going on? """
+
+    # End on the question with no summary, so the model writes the answer.
+    prompt += f"""Dialogue: {dialogue}\nWhat was going on?\n"""
         
     return prompt
 
@@ -82,11 +55,13 @@ print(one_shot_prompt)
 # Now pass this prompt to perform the one shot inference:
 summary = dataset['test'][example_index_to_summarize]['summary']
 
+# Turn the prompt text into token IDs, returned as PyTorch tensors ('pt').
 inputs = tokenizer(one_shot_prompt, return_tensors='pt')
+# generate() returns token IDs; [0] takes the first (only) sequence and decode() turns it back into text.
 output = tokenizer.decode(
     model.generate(
         inputs["input_ids"],
-        max_new_tokens=50,
+        max_new_tokens=50, # cap on the length of the generated summary
     )[0], 
     skip_special_tokens=True
 )

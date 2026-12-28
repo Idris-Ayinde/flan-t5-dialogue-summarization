@@ -69,45 +69,6 @@ def count_parameters(model):
 print(count_parameters(original_model)) # Trainable parameters: 247577856, Total parameters: 247577856
 
 
-# Test the model with Zero-Shot Inference
-# - Instruction + Dialogue (No examples)
-
-index = 200
-
-dialogue = dataset['test'][index]['dialogue']
-summary = dataset['test'][index]['summary']
-
-prompt = f"""
-Summarize the following conversation.
-
-{dialogue}
-
-Summary:
-"""
-
-inputs = tokenizer(prompt, return_tensors='pt').to(device)
-output = tokenizer.decode(
-    original_model.generate(
-        inputs["input_ids"],
-        max_new_tokens=200,
-    )[0],
-    skip_special_tokens=True,
-    device_map="auto"
-)
-
-dash_line = '-'.join('' for x in range(100))
-print(dash_line)
-print(f'INPUT PROMPT:\n{prompt}')
-print(dash_line)
-print(f'BASELINE HUMAN SUMMARY:\n{summary}\n')
-print(dash_line)
-print(f'MODEL GENERATION - ZERO SHOT:\n{output}')
-
-
-
-
-
-
 
 dash_line = '-'.join('' for x in range(200))
 print(dash_line)
@@ -443,8 +404,8 @@ print(f'PEFT FINE-TUNED MODEL:\n{peft_model_text_output}')
 Perform inferences for the sample of the test dataset (only 10 dialogues and summaries to save time).
 '''
 
-dialogues = dataset['test'][0:10]['dialogue']
-human_baseline_summaries = dataset['test'][0:10]['summary']
+dialogues = dataset['test'][0:200]['dialogue']
+human_baseline_summaries = dataset['test'][0:200]['summary']
 
 '''
 The decoded output from the transformers will be added to these lists
@@ -481,7 +442,7 @@ Summary: """
 zipped_summaries = list(zip(human_baseline_summaries, original_model_summaries, full_fine_tuned_model_summaries, peft_model_summaries))
 
 df = pd.DataFrame(zipped_summaries, columns = ['human_baseline_summaries', 'original_model_summaries', 'full_fine_tuned_model_summaries', 'peft_model_summaries'])
-print(df)
+# print(df)
 
 
 # Calculate the rouge score:

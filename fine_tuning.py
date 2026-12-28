@@ -235,7 +235,7 @@ Trainer is the python class that has the following attributes:
 # tokenizer.save_pretrained(os.path.join(output_dir, "final"))
 
 # Load the already fine-tuned model saved locally (training above is commented out)
-full_fine_tuned_model_dir = os.path.join(base_dir, 'outputs', 'full-fine-tuning-flan-t5-dialogue-summarization')
+full_fine_tuned_model_dir = os.path.join(base_dir, 'outputs', 'dialogue-summary-training-1797989120', 'final')
 full_fine_tuned_model = AutoModelForSeq2SeqLM.from_pretrained(full_fine_tuned_model_dir, torch_dtype=torch.bfloat16).to(device)
 
 # Test the fine-tuned model against the human baseline and zero-inference
@@ -339,14 +339,14 @@ print(count_parameters(peft_model)) # Trainable parameters: 3538944, Total param
 
 
 # Train the peft_model/ PEFT Adapter
-base_dir = os.path.dirname(os.path.abspath(__file__))
+# base_dir = os.path.dirname(os.path.abspath(__file__))
 # output_dir = os.path.join(base_dir, 'outputs', f'peft-dialogue-summary-training-{int(time.time())}') # Store the new fine-tuned model in a directory named with the current timestamp to avoid overwriting previous runs.
 
-# Same settings as the GPU full fine-tuning above
+# Same settings as the GPU full fine-tuning above, except for a higher learning rate
 # peft_training_args = TrainingArguments(
 #     output_dir=output_dir,
 #     num_train_epochs=3,
-#     learning_rate=5e-5,
+#     learning_rate=1e-3,                # LoRA usually needs a higher rate than full fine-tuning; try 3e-4 if eval_loss is unstable
 #     per_device_train_batch_size=4,
 #     gradient_accumulation_steps=2,     # effective batch size 8
 #     per_device_eval_batch_size=4,
@@ -433,7 +433,7 @@ print(f'ORIGINAL MODEL:\n{original_model_text_output}')
 print(dash_line)
 print(f'FULL FINE-TUNED MODEL:\n{full_fine_tuned_model_text_output}')
 print(dash_line)
-print(f'PEFT MODEL:\n{peft_model_text_output}')
+print(f'PEFT FINE-TUNED MODEL:\n{peft_model_text_output}')
 
 
 

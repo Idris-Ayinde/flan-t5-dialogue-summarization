@@ -1,5 +1,44 @@
 # Project Notes
 
+## How the dataset is structured
+
+`dataset` is a `DatasetDict`, which works like a Python dictionary whose three values are `Dataset` objects:
+
+```
+dataset                      DatasetDict
+├── 'train'                  Dataset, 12,460 rows
+├── 'validation'             Dataset,    500 rows
+└── 'test'                   Dataset,  1,500 rows
+      columns: id | dialogue | summary | topic
+```
+
+Each `Dataset` is a table. Every row is one conversation, and all three splits have the same four columns:
+
+| Column | Contents |
+|---|---|
+| `id` | identifier for the example |
+| `dialogue` | the conversation (the model's input) |
+| `summary` | the human-written summary (the target) |
+| `topic` | a short label for what it's about |
+
+You drill into it one level at a time:
+
+```python
+dataset['test']                     # the whole test Dataset
+dataset['test'][40]                 # one row, as a dict of the 4 columns
+dataset['test'][40]['dialogue']     # one value, a string
+dataset['test']['dialogue']         # the whole column, all 1,500 dialogues
+dataset['test'][0:3]                # 3 rows, as a dict of lists (not a list of dicts)
+```
+
+Row numbers start at 0 and restart in each split, so `train[40]` and `test[40]` are different conversations.
+
+The splits have different jobs:
+
+- **train:** the model learns from these during fine-tuning.
+- **validation:** used to check progress during training and to compare settings.
+- **test:** held back for the final evaluation, so the score reflects dialogues the model hasn't trained on.
+
 ## Loading the model
 
 ```python
@@ -60,6 +99,51 @@ Sizes from the first 3-epoch run:
 That data is about twice the size of the model because the optimizer (AdamW) keeps two extra numbers for every weight: a running average of its recent gradients, and one of their squares.
 
 The checkpoints can be deleted once training is finished, unless you want to resume the run or compare epochs.
+
+## PEFT (LoRA) training
+
+LoRA freezes the original model and trains small extra matrices (the adapter) added to its attention layers. Here that is 3,538,944 trainable parameters, about 1.4% of the total.
+
+### Settings
+
+| Setting | Full fine-tuning | PEFT (LoRA) |
+|---|---|---|
+| Learning rate | 5e-5 | 1e-3 |
+| LoRA rank / alpha / dropout | None | 32 / 32 / 0.1 |
+| Layers trained | All | Adapter on `q` and `v` (query and value) |
+
+Epochs (3), batch size (4, effective 8), weight decay (0.01) and warmup ratio (0.05) are the same for both.
+
+- **Learning rate:** LoRA usually needs a higher rate than full fine-tuning. If `eval_loss` is unstable, try `3e-4`.
+- **Precision:** the frozen base model can stay in `bfloat16`, because its weights are never updated. The adapter weights are float32, so small updates aren't rounded away.
+
+### Results
+
+| Epoch | Full fine-tuning `eval_loss` | PEFT `eval_loss` |
+|---|---|---|
+| 1 | 0.2937 | 0.1590 |
+| 2 | 0.2738 | 0.0937 |
+| 3 | 0.2734 | 0.0901 |
+
+**These numbers don't show that PEFT writes better summaries.** Both runs count padding in the loss (see below), so a model can score well just by predicting padding. Compare the models with ROUGE on the test set instead, using far more than `n = 2` examples.
+
+### Output folders
+
+- **`outputs/peft-dialogue-summary-training-<time>`**: checkpoints from the run.
+- **`outputs/peft-dialogue-summary-checkpoint-local`**: the finished adapter, from epoch 3 (lowest `eval_loss`).
+
+The adapter is only about 14 MB because it doesn't contain the base model. To use it, load `google/flan-t5-base` first, then add the adapter with `PeftModel.from_pretrained`.
+
+`get_peft_model` changes `original_model` in place, so load a fresh copy before using it as the baseline.
+
+## Known issue: padding in the training data
+
+This affects both the full and PEFT runs. `tokenize_function` pads every dialogue and summary to 512 tokens, which causes two problems:
+
+- **Padding counts in the loss:** most of each summary's 512 tokens are padding, so the model is mostly trained to predict padding. On one short test batch, before PEFT training, the loss was 45.0 with padding and 2.1 without.
+- **No attention mask:** the model reads the padding in the dialogues as if it were text.
+
+**Fix (not applied yet):** don't pad in `tokenize_function`, keep the `attention_mask`, and pass `DataCollatorForSeq2Seq` to the `Trainer`. It pads each batch only as far as needed and sets label padding to `-100`, which the loss ignores. Both models then need retraining.
 
 ## Why `original_model.to(device)` is needed before `generate()`
 

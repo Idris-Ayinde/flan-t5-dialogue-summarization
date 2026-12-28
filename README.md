@@ -68,7 +68,7 @@ python fine_tuning.py
 
 ## Evaluation
 
-The script scores all three models with ROUGE on the first 10 test dialogues, to keep the run short. That is too small a sample to rank the models, so no scores are listed here. For the full test set of 1,500 dialogues, replace the two `[0:10]` slices near the end of `fine_tuning.py`.
+The script scores all three models with ROUGE on the first 200 test dialogues, to keep the run short. No scores are listed here. For the full test set of 1,500 dialogues, replace the two `[0:200]` slices near the end of `fine_tuning.py`.
 
 ## Background
 

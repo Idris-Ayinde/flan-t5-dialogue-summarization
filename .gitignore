@@ -15,3 +15,6 @@ __pycache__/
 
 # docs
 make_prompt.md
+
+# Trained models and checkpoints (too large for GitHub)
+outputs/
